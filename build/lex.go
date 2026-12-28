@@ -962,7 +962,13 @@ func (in *input) assignComments() {
 func (in *input) assignSuffixComments() {
 	// Assign suffix comments to syntax immediately before.
 	suffix := in.suffixComments
+	var prev Expr
+	var end Position
 	for i := len(in.post) - 1; i >= 0; i-- {
+		// The rest of the walk would find nothing to assign.
+		if len(suffix) == 0 {
+			break
+		}
 		x := in.post[i]
 
 		// Do not assign suffix comments to file or to block statements
@@ -971,7 +977,12 @@ func (in *input) assignSuffixComments() {
 			continue
 		}
 
-		_, end := x.Span()
+		// A node ends where its last child does. Reuse the end, so that a
+		// long chain is walked once.
+		if prev == nil || lastChild(prev) != x {
+			end = endOf(x)
+		}
+		prev = x
 		xcom := x.Comment()
 		for len(suffix) > 0 && end.Byte <= suffix[len(suffix)-1].Start.Byte {
 			xcom.Suffix = append(xcom.Suffix, suffix[len(suffix)-1])
@@ -993,9 +1004,18 @@ func (in *input) assignSuffixComments() {
 func (in *input) assignLineComments() {
 	// Assign line comments to syntax immediately following.
 	line := in.lineComments
+	var prev Expr
+	var start Position
 	for _, x := range in.pre {
-		start, _ := x.Span()
 		xcom := x.Comment()
+		// A node starts where its first child does, which comes next. Reuse
+		// the start, so that a long chain is walked once.
+		if len(line) > 0 {
+			if prev == nil || firstChild(prev) != x {
+				start = startOf(x)
+			}
+			prev = x
+		}
 		for len(line) > 0 && start.Byte >= line[0].Start.Byte {
 			xcom.Before = append(xcom.Before, line[0])
 			line = line[1:]

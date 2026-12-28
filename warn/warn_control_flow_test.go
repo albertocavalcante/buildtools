@@ -402,6 +402,19 @@ def f():
 }
 
 func TestWarnUnusedVariable(t *testing.T) {
+	// A name of a comprehension or lambda hides the outer one only inside it.
+	checkFindings(t, "unused-variable", `
+def f():
+  x = 1
+  y = 2
+  z = 3
+  return [[[x for x in []] + [x for y in []] for z in []], lambda y: y + z]
+
+f()
+`,
+		[]string{":3: Variable \"y\" is unused."},
+		scopeEverywhere)
+
 	checkFindings(t, "unused-variable", `
 load(":f.bzl", "x")
 x = "unused"

@@ -52,6 +52,7 @@ package build
 	// supporting information
 	comma     Position   // position of trailing comma in list, if present
 	lastStmt  Expr  // most recent rule, to attach line comments to
+	tail      *IfStmt // last IfStmt of an if_chain, where the next elif or else goes
 }
 
 // These declarations set the type for a $ reference ($$, $1, $2, ...)
@@ -432,23 +433,21 @@ if_chain:
 			Cond: $2,
 			True: $4,
 		}
+		$<tail>$ = $$
 		$<lastStmt>$ = $<lastStmt>4
 	}
 |	if_chain elif expr ':' suite
 	{
 		$$ = $1
-		inner := $1
-		for len(inner.False) == 1 {
-			inner = inner.False[0].(*IfStmt)
+		inner := $<tail>1
+		next := &IfStmt{
+			If: $2,
+			Cond: $3,
+			True: $5,
 		}
 		inner.ElsePos = End{Pos: $2}
-		inner.False = []Expr{
-			&IfStmt{
-				If: $2,
-				Cond: $3,
-				True: $5,
-			},
-		}
+		inner.False = []Expr{next}
+		$<tail>$ = next
 		$<lastStmt>$ = $<lastStmt>5
 	}
 
@@ -458,10 +457,7 @@ if_else_block:
 |	if_chain _ELSE ':' suite
 	{
 		$$ = $1
-		inner := $1
-		for len(inner.False) == 1 {
-			inner = inner.False[0].(*IfStmt)
-		}
+		inner := $<tail>1
 		inner.ElsePos = End{Pos: $2}
 		inner.False = $4
 		$<lastStmt>$ = $<lastStmt>4
@@ -1354,8 +1350,9 @@ func unary(pos Position, op string, x Expr) Expr {
 // binary returns a binary expression with the given
 // operands, position, and operator.
 func binary(x Expr, pos Position, op string, y Expr) Expr {
-	_, xend := x.Span()
-	ystart, _ := y.Span()
+	// Not Span, which walks down a chain for the end that is not needed.
+	xend := endOf(x)
+	ystart := startOf(y)
 
 	switch op {
 	case "=", "+=", "-=", "*=", "/=", "//=", "%=", "&=", "|=", "^=", "<<=", ">>=":
