@@ -122,6 +122,19 @@ func endOf(x Expr) Position {
 	for child := lastChild(x); child != nil; child = lastChild(x) {
 		x = child
 	}
+	// The Span of these also walks down for the start.
+	switch x := x.(type) {
+	case *CallExpr:
+		return x.End.Pos.add(")")
+	case *DotExpr:
+		return x.NamePos.add(x.Name)
+	case *IndexExpr:
+		return x.End.add("]")
+	case *SliceExpr:
+		return x.End.add("]")
+	case *TypeAppExpr:
+		return x.End.Pos.add("]")
+	}
 	_, end := x.Span()
 	return end
 }

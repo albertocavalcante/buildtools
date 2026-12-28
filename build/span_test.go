@@ -55,6 +55,9 @@ func BenchmarkParseLongChains(b *testing.B) {
 	}{
 		{"binary", func(n int) string { return "x = 1" + strings.Repeat(" + 1", n) + "\n" }},
 		{"binary-comments", func(n int) string { return "# c\nx = 1" + strings.Repeat(" + 1", n) + " # c\ny = 1\n# c\n" }},
+		// A comment above the chain keeps the parser looking for ends.
+		{"method-comments", func(n int) string { return "w = 1  # w\nx = a" + strings.Repeat(".f(1)", n) + "\n" }},
+		{"index-comments", func(n int) string { return "w = 1  # w\nx = a" + strings.Repeat("[0]", n) + "\n" }},
 		{"elif", func(n int) string {
 			return "def f(a):\n    if a:\n        pass\n" + strings.Repeat("    elif a:\n        pass\n", n)
 		}},
